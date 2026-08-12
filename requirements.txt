@@ -1,0 +1,3 @@
+# This project currently uses only Python standard-library modules.
+# No external packages are required for demo mode.
+# Recommended Python version: 3.10+
