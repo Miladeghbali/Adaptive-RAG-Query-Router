@@ -40,7 +40,7 @@ CONNECT_TIMEOUT = 12
 READ_TIMEOUT = 60
 
 DEFAULT_TOP_K = 3
-MIN_RETRIEVAL_SCORE = 0.035
+MIN_RETRIEVAL_SCORE = 0.01
 
 # Streaming UI refresh interval.
 STREAM_UI_INTERVAL_MS = 50
@@ -485,50 +485,83 @@ class Retriever:
 
 def fast_classify(query: str) -> str:
     """
-    Local router: avoids an extra LLM request.
-
-    This is intentionally conservative:
-    - very short questions -> short
-    - explicit multi-step/comparative/analytical questions -> complex
-    - everything else -> normal
+    Local Router:
+    short / complex / normal
     """
+
     q = query.strip()
-    normalized = q.lower()
+
+    # Persian normalization
+    normalized = (
+        q.lower()
+        .replace("ي", "ی")
+        .replace("ك", "ک")
+        .replace("ۀ", "ه")
+        .replace("ة", "ه")
+        .replace("‌", " ")
+    )
+
 
     complex_patterns = [
+
+        # comparison
         "مقایسه",
         "مقایسه کنید",
-        "چه تفاوتی",
+        "مقایسه کن",
         "تفاوت",
+        "فرق",
+        "چه تفاوتی",
+        "بررسی تفاوت",
+
+        # pros cons
+        "مزایا",
+        "معایب",
         "مزایا و معایب",
-        "نقاط قوت و ضعف",
+        "نقاط قوت",
+        "نقاط ضعف",
+
+        # analysis
         "تحلیل",
         "تحلیل کنید",
         "بررسی کنید",
-        "مراحل",
+
+        # multi step
         "چگونه",
-        "چرا و چگونه",
-        "به صورت مرحله",
-        "چند بخش",
+        "چرا",
+        "مراحل",
+        "مرحله به مرحله",
+        "توضیح دهید",
+        "شرح دهید",
+
+        # multiple concepts
+        " و ",
         "همچنین",
-        "و سپس",
-        "و در ادامه",
-        "مقایسه‌ی",
+        "در مقایسه با"
     ]
 
-    if len(q) >= 150:
+
+    # سوال های خیلی طولانی معمولا complex هستند
+    words = re.findall(
+        r"[\w‌]+",
+        normalized,
+        flags=re.UNICODE
+    )
+
+
+    if len(words) >= 18:
         return "complex"
 
-    if any(pattern in normalized for pattern in complex_patterns):
-        return "complex"
 
-    words = re.findall(r"[\w‌]+", normalized, flags=re.UNICODE)
+    for pattern in complex_patterns:
+        if pattern in normalized:
+            return "complex"
+
 
     if len(words) <= 6:
         return "short"
 
-    return "normal"
 
+    return "normal"
 
 class AdaptiveQueryRouter:
     def __init__(
